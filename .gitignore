@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out/
+.vscode-test/
+coverage/
+artifacts/
+*.vsix
+resources/screenshots/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.secrets.json

@@ -1,0 +1,304 @@
+{
+  "name": "speckit-board",
+  "displayName": "Spec Kit Board",
+  "description": "Manage Spec Kit features, guided AI workflows, artifacts, and implementation tasks in one VS Code dashboard.",
+  "version": "0.0.4",
+  "publisher": "NilsBeckmann",
+  "license": "SEE LICENSE IN LICENSE",
+  "preview": true,
+  "keywords": [
+    "speckit",
+    "specification",
+    "project management",
+    "kanban",
+    "github copilot",
+    "azure devops"
+  ],
+  "galleryBanner": {
+    "color": "#17231c",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.125.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Virtual workspace support has not been validated yet."
+    }
+  },
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "icon": "resources/speckit-board.png",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "speckitBoard",
+          "title": "Spec Kit Board",
+          "icon": "resources/seedling.svg"
+        }
+      ]
+    },
+    "views": {
+      "speckitBoard": [
+        {
+          "id": "speckitBoard.features",
+          "name": "Features",
+          "icon": "resources/seedling.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "speckitBoard.features",
+        "contents": "No Spec Kit features loaded.\n[Create Feature](command:speckitBoard.createFeature)\n[Open Board](command:speckitBoard.openBoard)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "speckitBoard.openBoard",
+        "title": "Open Dashboard",
+        "category": "Spec Kit Board",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "speckitBoard.refresh",
+        "title": "Refresh",
+        "category": "Spec Kit Board",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "speckitBoard.createFeature",
+        "title": "Create Feature",
+        "category": "Spec Kit Board",
+        "icon": "$(add)"
+      },
+      {
+        "command": "speckitBoard.deleteFeature",
+        "title": "Delete Feature",
+        "category": "Spec Kit Board",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "speckitBoard.selectDefaultSpecRoot",
+        "title": "Select Default Spec Folder",
+        "category": "Spec Kit Board",
+        "icon": "$(folder-opened)"
+      }
+    ],
+    "chatParticipants": [
+      {
+        "id": "speckitBoard.workflow",
+        "name": "speckitBoard",
+        "fullName": "Spec Kit Board Workflow",
+        "description": "Runs the active Spec Kit Board workflow step with its mandatory custom agent.",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "run",
+            "description": "Run a workflow request started from Spec Kit Board."
+          }
+        ]
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "speckitBoard.createFeature",
+          "when": "view == speckitBoard.features",
+          "group": "navigation@1"
+        },
+        {
+          "command": "speckitBoard.openBoard",
+          "when": "view == speckitBoard.features",
+          "group": "navigation@2"
+        },
+        {
+          "command": "speckitBoard.refresh",
+          "when": "view == speckitBoard.features",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "speckitBoard.deleteFeature",
+          "when": "view == speckitBoard.features && viewItem == speckitBoard.feature",
+          "group": "inline@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Spec Kit Board",
+      "properties": {
+        "speckitBoard.defaultSpecRoot": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to the local folder containing Spec Kit feature directories. This folder is available in every workspace.",
+          "scope": "machine"
+        },
+        "speckitBoard.specRoots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "specs"
+          ],
+          "description": "Workspace-relative folders containing Spec Kit feature directories.",
+          "scope": "resource"
+        },
+        "speckitBoard.featureFolderPattern": {
+          "type": "string",
+          "default": "^[0-9]+-.+$",
+          "description": "Regular expression used to recognize feature folder names.",
+          "scope": "resource"
+        },
+        "speckitBoard.watchDebounceMs": {
+          "type": "number",
+          "default": 250,
+          "minimum": 50,
+          "maximum": 5000,
+          "description": "Delay in milliseconds before changed artifacts are reparsed."
+        },
+        "speckitBoard.maxArtifactBytes": {
+          "type": "number",
+          "default": 2097152,
+          "minimum": 1024,
+          "description": "Maximum Markdown artifact size read by the extension."
+        },
+        "speckitBoard.requireTestEvidence": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "default": "auto",
+          "description": "Controls whether passing test evidence is required for completion."
+        },
+        "speckitBoard.showIncompleteFeatures": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show feature folders with missing or malformed core artifacts."
+        },
+        "speckitBoard.overrideFileName": {
+          "type": "string",
+          "default": ".speckit-board.json",
+          "description": "Optional metadata file used for explicit status overrides.",
+          "scope": "resource"
+        },
+        "speckitBoard.glossaryFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".specify/glossary.yaml",
+            ".specify/glossary.yml",
+            ".specify/glossary.json",
+            "glossary.yaml",
+            "glossary.yml",
+            "glossary.json"
+          ],
+          "description": "Workspace-relative glossary candidates, checked in order.",
+          "scope": "resource"
+        },
+        "speckitBoard.lintReportFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".specify/lint-report.json"
+          ],
+          "description": "Workspace-relative Spec Kit lint report candidates, checked in order.",
+          "scope": "resource"
+        },
+        "speckitBoard.azureDevOps.organization": {
+          "type": "string",
+          "default": "",
+          "description": "Azure DevOps organization used by the guided workflow workspace.",
+          "scope": "resource"
+        },
+        "speckitBoard.azureDevOps.project": {
+          "type": "string",
+          "default": "",
+          "description": "Azure DevOps project containing the feature backlog.",
+          "scope": "resource"
+        },
+        "speckitBoard.azureDevOps.team": {
+          "type": "string",
+          "default": "",
+          "description": "Azure DevOps team whose Feature backlog is shown in the guided workspace.",
+          "scope": "resource"
+        }
+      }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": ".speckit-board.json",
+        "url": "./schemas/status-override.schema.json"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "package:vsix": "vsce package --allow-missing-repository --out spec-kit-board.vsix",
+    "compile-tests": "tsc -p tsconfig.integration.json --outDir out",
+    "watch-tests": "tsc -p tsconfig.integration.json -w --outDir out",
+    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "check-types": "tsc --noEmit && tsc -p tsconfig.integration.json --noEmit",
+    "lint": "eslint src",
+    "test:unit": "vitest run src/domain src/infrastructure",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "24.x",
+    "@types/sanitize-html": "^2.16.1",
+    "@types/vscode": "^1.125.0",
+    "@types/ws": "^8.18.1",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.0.0",
+    "@vscode/vsce": "^3.9.2",
+    "esbuild": "^0.28.1",
+    "eslint": "^10.5.0",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.61.1",
+    "vitest": "^4.1.10"
+  },
+  "overrides": {
+    "diff": "^8.0.4",
+    "serialize-javascript": "^7.0.6"
+  },
+  "dependencies": {
+    "@types/mdast": "^4.0.4",
+    "csv-parse": "^7.0.2",
+    "marked": "^18.0.10",
+    "mdast-util-to-string": "^4.0.0",
+    "node-edge-tts": "^1.2.10",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "sanitize-html": "^2.17.7",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0",
+    "yaml": "^2.9.0"
+  }
+}

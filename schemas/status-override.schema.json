@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gws-veo.example/schemas/speckit-board-status-override.schema.json",
+  "title": "Spec Kit Board status override",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "version",
+    "status"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "status": {
+      "enum": [
+        "spec-open",
+        "planning",
+        "ready",
+        "in-progress",
+        "validation",
+        "done"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
