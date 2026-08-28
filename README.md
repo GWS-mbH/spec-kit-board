@@ -15,9 +15,13 @@ The extension reads your workspace files directly. Your specifications remain ve
 - **Project context:** Browse the constitution, glossary, lint and decay results, Git worktrees, and environment diagnostics.
 - **Accessible reading:** Listen to Markdown with configurable Microsoft Edge neural text-to-speech controls.
 
+![Spec Kit Board feature overview](resources/screenshots/overview.png)
+
 ## Guided Spec Kit Workflow
 
 Select an Azure DevOps Feature, prepare its branch, and move through the complete Spec Kit lifecycle from the **Arbeitsbereich** view. Forward steps unlock when their required predecessor artifacts exist; completed steps remain available for review.
+
+![Azure DevOps work item selection](resources/screenshots/workitem.png)
 
 | Step | Agent | Result |
 | --- | --- | --- |
@@ -29,15 +33,21 @@ Select an Azure DevOps Feature, prepare its branch, and move through the complet
 
 Each step has its own conversation history, active instruction, elapsed run time, cancellation, and structured clarification handling. Changes can be committed and pushed per workflow step from the dashboard.
 
+![Guided Specify workflow](resources/screenshots/guided-workflow.png)
+
 ## Explore Every Artifact
 
 The navigation brings the full feature dossier together: Overview, Workitem, Specify, Plan, Tasks, Implement, Research, Contracts, Checklists, Quickstart, Data Model, and Test Results. Project-wide Constitution, Glossary, and Diagnostics views keep implementation decisions grounded in repository context.
 
 The dashboard automatically refreshes when watched artifacts change and remembers the selected feature, page, and sidebar state per workspace.
 
+![Rendered specification artifact](resources/screenshots/specification.png)
+
 ## Implementation Board
 
 Tasks are grouped into five lanes: `Planned`, `Doing`, `For Review`, `Approved`, and `Done`. Select a task to inspect its source location, profile, assigned agent, role, model, and nested checklist progress.
+
+![Five-lane implementation board](resources/screenshots/implementation-board.png)
 
 Optional bracket tags enrich standard GitHub Flavored Markdown tasks:
 

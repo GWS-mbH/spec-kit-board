@@ -5,6 +5,10 @@
   "version": "0.0.4",
   "publisher": "NilsBeckmann",
   "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GWS-mbH/spec-kit-board.git"
+  },
   "preview": true,
   "keywords": [
     "speckit",

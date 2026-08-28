@@ -5,7 +5,6 @@ out/
 coverage/
 artifacts/
 *.vsix
-resources/screenshots/
 .env
 .env.*
 !.env.example
