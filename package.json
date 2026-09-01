@@ -2,7 +2,7 @@
   "name": "spec-kit-dashboard",
   "displayName": "Spec Kit Dashboard",
   "description": "Manage Spec Kit features, guided AI workflows, artifacts, and implementation tasks in one VS Code dashboard.",
-  "version": "0.0.4",
+  "version": "0.0.6",
   "publisher": "GWS-ms",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
@@ -13,7 +13,6 @@
   "bugs": {
     "url": "https://github.com/GWS-mbH/spec-kit-board/issues"
   },
-  "preview": true,
   "keywords": [
     "speckit",
     "specification",
