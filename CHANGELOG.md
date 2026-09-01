@@ -1,21 +1,22 @@
 # Change Log
 
-All notable changes to the "speckit-board" extension will be documented in this file.
+All notable changes to the "spec-kit-dashboard" extension will be documented in this file.
 
 Check [Keep a Changelog](https://keepachangelog.com/) for recommendations on how to structure this file.
 
 ## [Unreleased]
 
+- Renamed the extension and all visible branding to Spec Kit Dashboard.
 - Added a machine-wide default Spec folder with one-time dashboard setup and a command for changing it later.
 - Added guided Azure DevOps setup when organization, project, or team settings are missing in the Workitem view.
 
 ## [0.0.4] - 2026-08-25
 
-- Corrected the visible extension branding to Spec Kit Board.
+- Corrected the visible extension branding.
 
 ## [0.0.3] - 2026-08-25
 
-- Renamed the visible extension branding to SpecKit Board.
+- Updated the visible extension branding.
 
 ## [0.0.2] - 2026-08-25
 

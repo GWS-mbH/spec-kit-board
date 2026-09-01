@@ -45,36 +45,36 @@ export class WorkflowGitRepository {
 
 		const branch = (await runGit(workspacePath, ['branch', '--show-current'])).trim();
 		if (branch === '') {
-			throw new Error('Für einen Push muss ein lokaler Branch ausgecheckt sein.');
+			throw new Error('A local branch must be checked out before pushing.');
 		}
 		if (expectedBranch !== undefined && branch !== expectedBranch) {
-			throw new Error(`Aktiver Branch ist ${branch}; erwartet wird ${expectedBranch}.`);
+			throw new Error(`The active branch is ${branch}; expected ${expectedBranch}.`);
 		}
 		await runGit(workspacePath, ['add', '--', featurePath]);
 		const stagedFiles = (await runGit(workspacePath, ['diff', '--cached', '--name-only', '--', featurePath])).trim();
 		if (stagedFiles === '') {
-			throw new Error('Für das ausgewählte Spec sind keine Änderungen zum Pushen vorhanden.');
+			throw new Error('The selected specification has no changes to push.');
 		}
 		await runGit(workspacePath, ['commit', '-m', `docs(spec): update ${featureId} after ${step}`, '--', featurePath]);
 		await runGit(workspacePath, ['push', '--set-upstream', 'origin', branch]);
-		return 'Spec-Änderungen wurden committed und gepusht.';
+		return 'Specification changes were committed and pushed.';
 	}
 }
 
 function featureRelativePath(workspacePath: string, featureUri: vscode.Uri): string {
 	const featurePath = relative(workspacePath, featureUri.fsPath).replace(/\\/gu, '/');
 	if (featurePath === '' || featurePath === '..' || featurePath.startsWith('../')) {
-		throw new Error('Der Spec-Ordner liegt außerhalb des aktuellen Arbeitsbereichs.');
+		throw new Error('The specification folder is outside the current workspace.');
 	}
 	return featurePath;
 }
 
 function requireLocalTrustedWorkspace(workspaceUri: vscode.Uri): string {
 	if (!vscode.workspace.isTrusted) {
-		throw new Error('Git-Aktionen sind nur in einem vertrauenswürdigen Arbeitsbereich verfügbar.');
+		throw new Error('Git actions are available only in a trusted workspace.');
 	}
 	if (workspaceUri.scheme !== 'file') {
-		throw new Error('Git-Aktionen benötigen einen lokalen Arbeitsbereich.');
+		throw new Error('Git actions require a local workspace.');
 	}
 	return workspaceUri.fsPath;
 }

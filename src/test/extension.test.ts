@@ -24,15 +24,15 @@ suite('Extension Test Suite', function () {
 	});
 
 	test('contributes the machine-scoped default Spec folder setting', () => {
-		const extension = vscode.extensions.all.find(candidate => candidate.packageJSON.name === 'speckit-board');
-		assert.ok(extension, 'The Spec Kit Board development extension was not found.');
+		const extension = vscode.extensions.all.find(candidate => candidate.packageJSON.name === 'spec-kit-dashboard');
+		assert.ok(extension, 'The Spec Kit Dashboard development extension was not found.');
 		const properties = extension.packageJSON.contributes?.configuration?.properties as Record<string, { readonly scope?: string }> | undefined;
 		assert.strictEqual(properties?.['speckitBoard.defaultSpecRoot']?.scope, 'machine');
 	});
 
 	test('discovers the repository Spec Kit features', async () => {
-		const extension = vscode.extensions.all.find(candidate => candidate.packageJSON.name === 'speckit-board');
-		assert.ok(extension, 'The Spec Kit Board development extension was not found.');
+		const extension = vscode.extensions.all.find(candidate => candidate.packageJSON.name === 'spec-kit-dashboard');
+		assert.ok(extension, 'The Spec Kit Dashboard development extension was not found.');
 
 		const api = await extension.activate() as ExtensionTestApi;
 		await api.refresh();
@@ -53,8 +53,8 @@ suite('Extension Test Suite', function () {
 	});
 
 	test('contributes the workflow chat participant used for subagent tokens', () => {
-		const extension = vscode.extensions.all.find(candidate => candidate.packageJSON.name === 'speckit-board');
-		assert.ok(extension, 'The Spec Kit Board development extension was not found.');
+		const extension = vscode.extensions.all.find(candidate => candidate.packageJSON.name === 'spec-kit-dashboard');
+		assert.ok(extension, 'The Spec Kit Dashboard development extension was not found.');
 		const participants = extension.packageJSON.contributes?.chatParticipants as readonly { readonly id: string; readonly name: string }[] | undefined;
 		assert.ok(participants?.some(participant => participant.id === 'speckitBoard.workflow' && participant.name === 'speckitBoard'));
 	});

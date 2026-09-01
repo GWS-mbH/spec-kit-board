@@ -1,6 +1,6 @@
-# Spec Kit Board
+# Spec Kit Dashboard
 
-Turn a repository of Spec Kit features into a focused project workspace inside Visual Studio Code. Spec Kit Board connects specifications, plans, tasks, implementation progress, and guided GitHub Copilot workflows without introducing a separate project database.
+Turn a repository of Spec Kit features into a focused project workspace inside Visual Studio Code. Spec Kit Dashboard connects specifications, plans, tasks, implementation progress, and guided GitHub Copilot workflows without introducing a separate project database.
 
 The extension reads your workspace files directly. Your specifications remain versioned with the code they describe.
 
@@ -15,7 +15,7 @@ The extension reads your workspace files directly. Your specifications remain ve
 - **Project context:** Browse the constitution, glossary, lint and decay results, Git worktrees, and environment diagnostics.
 - **Accessible reading:** Listen to Markdown with configurable Microsoft Edge neural text-to-speech controls.
 
-![Spec Kit Board feature overview](resources/screenshots/overview.png)
+![Spec Kit Dashboard feature overview](resources/screenshots/overview.png)
 
 ## Guided Spec Kit Workflow
 
@@ -59,12 +59,13 @@ The profiles `Leicht`, `Mittel`, and `Hoch` map to their corresponding task exec
 
 ## Getting Started
 
-1. Open a workspace. The dashboard asks once for an optional default local Spec Kit folder.
-2. Select the **Spec Kit Board** icon in the Activity Bar.
-3. Choose **Open Dashboard** from the Features view.
-4. Select an existing feature, or use **Create Feature** to add one.
+1. Open a workspace and complete the required first-run setup.
+2. Choose English or German as the interface language.
+3. Decide whether to enable Azure DevOps. When disabled, the extension uses local specifications and does not connect to Azure DevOps.
+4. Optionally choose a default Spec Kit folder. It is available in every VS Code workspace; otherwise, the extension uses the configured folders in the current workspace.
+5. Select the **Spec Kit Dashboard** icon in the Activity Bar and choose **Open Dashboard**.
 
-The default folder is available across workspaces, including repositories that do not contain specifications. Change it later with **Spec Kit Board: Select Default Spec Folder** or the `speckitBoard.defaultSpecRoot` setting.
+Run **Spec Kit Dashboard: Run Setup** to change the language, Azure DevOps integration, or folder choice later. The default folder can also be changed with **Spec Kit Dashboard: Select Default Spec Folder** or the `speckitBoard.defaultSpecRoot` setting.
 
 Feature directories are recognized by the configurable pattern `^[0-9]+-.+$`, for example:
 
@@ -87,10 +88,13 @@ specs/
 - Feature folders named like `specs/170254-artikel-naehrstoffpflege`.
 - Core Markdown artifacts such as `spec.md`, `plan.md`, and `tasks.md`; incomplete folders remain visible.
 - GitHub Copilot Chat with the required Spec Kit custom agents for guided AI workflow execution.
-- A Microsoft account with access to the configured Azure DevOps organization for backlog integration.
+- A Microsoft account with access to the configured Azure DevOps organization when backlog integration is enabled.
 
 ## Settings
 
+- `speckitBoard.setupCompleted`: Indicates that the required first-run setup is complete.
+- `speckitBoard.language`: Dashboard interface language (`en` or `de`). Default: `en`.
+- `speckitBoard.azureDevOps.enabled`: Enables Azure DevOps work items and backlog access. Default: `false`; no Azure DevOps connection is made while disabled.
 - `speckitBoard.defaultSpecRoot`: Absolute local Spec Kit root available in every workspace.
 - `speckitBoard.specRoots`: Workspace-relative Spec Kit roots. Default: `['specs']`.
 - `speckitBoard.featureFolderPattern`: Feature folder regular expression.
@@ -107,7 +111,7 @@ specs/
 - `speckitBoard.speech.voice`: Edge TTS neural voice. Default: `de-DE-KatjaNeural`; `de-DE-ConradNeural` is an alternative German voice.
 - `speckitBoard.speech.rate`: Edge TTS speech rate such as `default`, `-10%`, or `+10%`.
 
-When the Azure DevOps organization, project, or team is missing, the Workitem view asks for the missing values before contacting Azure DevOps. Invalid configured values continue to surface the API error so they can be corrected in Settings.
+When Azure DevOps is enabled and the organization, project, or team is missing, the Work item view asks for the missing values before connecting. Invalid configured values continue to surface the API error so they can be corrected in Settings.
 
 ## Privacy and Network Access
 
@@ -120,5 +124,4 @@ Local feature discovery, parsing, rendering, and status calculation run against 
 ## Known Issues
 
 - A watched change currently rescans the complete configured Spec Kit root.
-- Status-override editing is not implemented yet.
 - Virtual workspaces are disabled until their watcher and file-system behavior is covered by integration tests.

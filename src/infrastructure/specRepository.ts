@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-import type { ArtifactFormat, ArtifactKind, ArtifactModel, BlockerModel, FeatureModel, ProgressModel, TaskModel, TestState } from '../domain/models';
+import type { ArtifactFormat, ArtifactKind, ArtifactModel, BlockerModel, FeatureModel, FeatureStatus, ProgressModel, TaskModel, TestState } from '../domain/models';
 import { deriveStatus } from '../domain/statusEngine';
 import { parseMarkdownArtifact, type ParsedMarkdownArtifact } from './markdownArtifactParser';
 import { WorkspaceSpecLocator, type SpecRoot } from './workspaceSpecLocator';
@@ -66,11 +66,12 @@ export class SpecRepository {
 
 	private async scanFeature(root: SpecRoot, folderName: string): Promise<FeatureModel> {
 		const featureRoot = vscode.Uri.joinPath(root.uri, folderName);
-		const [knownArtifactResults, researchArtifacts, contractArtifacts, checklistArtifacts] = await Promise.all([
+		const [knownArtifactResults, researchArtifacts, contractArtifacts, checklistArtifacts, statusOverride] = await Promise.all([
 			Promise.all(knownArtifacts.map(artifact => this.readArtifact(root, featureRoot, artifact))),
 			this.readArtifactDirectory(root, featureRoot, 'research', 'research'),
 			this.readArtifactDirectory(root, featureRoot, 'contracts', 'contract'),
 			this.readArtifactDirectory(root, featureRoot, 'checklists', 'checklist'),
+			this.readStatusOverride(root, featureRoot),
 		]);
 		const artifacts = [...knownArtifactResults, ...researchArtifacts, ...contractArtifacts, ...checklistArtifacts];
 		const specArtifact = artifacts.find(artifact => artifact.model.kind === 'spec');
@@ -99,6 +100,7 @@ export class SpecRepository {
 			activeBlockers: blockers.length,
 			testEvidenceRequired,
 			testState,
+			override: statusOverride,
 		});
 		const separatorIndex = folderName.indexOf('-');
 		const id = separatorIndex === -1 ? folderName : folderName.slice(0, separatorIndex);
@@ -118,6 +120,19 @@ export class SpecRepository {
 			statusDecision,
 			lastUpdated: Date.now(),
 		};
+	}
+
+	private async readStatusOverride(root: SpecRoot, featureRoot: vscode.Uri): Promise<FeatureStatus | undefined> {
+		const fileName = vscode.workspace.getConfiguration('speckitBoard', root.workspaceFolder.uri).get<string>('overrideFileName', '.speckit-board.json');
+		try {
+			const content = new TextDecoder('utf-8').decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(featureRoot, fileName)));
+			return parseStatusOverride(content);
+		} catch (error) {
+			if (!(error instanceof vscode.FileSystemError) || error.code !== 'FileNotFound') {
+				this.output.warn(`Unable to read status override for ${featureRoot.toString()}.`, error);
+			}
+			return undefined;
+		}
 	}
 
 	private async readArtifactDirectory(
@@ -204,6 +219,15 @@ export class SpecRepository {
 }
 
 const supportedArtifactPattern = /\.(?:md|json|ya?ml|csv|txt|xlsx?)$/iu;
+
+function isFeatureStatus(value: unknown): value is FeatureStatus {
+	return typeof value === 'string' && ['spec-open', 'planning', 'ready', 'in-progress', 'validation', 'done'].includes(value);
+}
+
+export function parseStatusOverride(content: string): FeatureStatus | undefined {
+	const parsed = JSON.parse(content) as { readonly version?: unknown; readonly status?: unknown };
+	return parsed.version === 1 && isFeatureStatus(parsed.status) ? parsed.status : undefined;
+}
 
 function createArtifactModel(
 	artifact: KnownArtifact,

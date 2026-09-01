@@ -4,9 +4,10 @@ import { SpecRepository } from './infrastructure/specRepository';
 import { ProjectDashboardRepository } from './infrastructure/projectDashboardRepository';
 import { WatchCoordinator } from './infrastructure/watchCoordinator';
 import { WorkspaceSpecLocator } from './infrastructure/workspaceSpecLocator';
+import { getUiLanguage, localize } from './localization';
 import { FeatureStore } from './store/featureStore';
 import { BoardPanel } from './views/boardPanel';
-import { SpecTreeDataProvider, type FeatureNode } from './views/specTreeDataProvider';
+import { SpecificationsViewProvider, type FeatureNode } from './views/specTreeDataProvider';
 
 export interface ExtensionApi {
 	readonly refresh: () => Promise<void>;
@@ -14,20 +15,17 @@ export interface ExtensionApi {
 }
 
 export function activate(context: vscode.ExtensionContext): ExtensionApi {
-	const output = vscode.window.createOutputChannel('Spec Kit Board', { log: true });
+	const output = vscode.window.createOutputChannel('Spec Kit Dashboard', { log: true });
 	const locator = new WorkspaceSpecLocator();
 	const repository = new SpecRepository(locator, output);
 	const projectRepository = new ProjectDashboardRepository(output);
 	const store = new FeatureStore(repository, projectRepository);
-	const treeDataProvider = new SpecTreeDataProvider();
-	const treeView = vscode.window.createTreeView('speckitBoard.features', {
-		treeDataProvider,
-		showCollapseAll: true,
-	});
+	const specificationsViewProvider = new SpecificationsViewProvider();
+	const specificationsView = vscode.window.registerWebviewViewProvider('speckitBoard.features', specificationsViewProvider);
 	const boardPanel = new BoardPanel(context);
 	const storeSubscription = store.onDidChange(dashboard => {
 		const { features } = dashboard;
-		treeDataProvider.setFeatures(features);
+		specificationsViewProvider.setFeatures(features);
 		boardPanel.update(dashboard);
 	});
 	const watchCoordinator = new WatchCoordinator(
@@ -41,11 +39,16 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
 		store,
 		storeSubscription,
 		watchCoordinator,
-		treeView,
+		specificationsView,
 		boardPanel,
 		vscode.commands.registerCommand('speckitBoard.openBoard', async (featureKey?: unknown) => {
-			await promptForDefaultSpecRootOnce(context, watchCoordinator, store, output);
+			if (!await ensureInitialSetup(context, watchCoordinator, store, output)) {
+				return;
+			}
 			boardPanel.show(typeof featureKey === 'string' ? featureKey : undefined);
+		}),
+		vscode.commands.registerCommand('speckitBoard.configure', async () => {
+			await runInitialSetup(context, watchCoordinator, store, output);
 		}),
 		vscode.commands.registerCommand('speckitBoard.selectDefaultSpecRoot', async () => {
 			if (await selectDefaultSpecRoot(context)) {
@@ -77,9 +80,10 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
 		}),
 	);
 
-	output.info('Spec Kit Board activated.');
+	output.info('Spec Kit Dashboard activated.');
 	void refreshStore(store, output);
 	void watchCoordinator.rebuild();
+	void ensureInitialSetup(context, watchCoordinator, store, output);
 
 	return {
 		refresh: () => refreshStore(store, output),
@@ -87,28 +91,78 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
 	};
 }
 
-async function promptForDefaultSpecRootOnce(
+async function ensureInitialSetup(
 	context: vscode.ExtensionContext,
 	watchCoordinator: WatchCoordinator,
 	store: FeatureStore,
 	output: vscode.LogOutputChannel,
-): Promise<void> {
+): Promise<boolean> {
+	if (vscode.workspace.getConfiguration('speckitBoard').get<boolean>('setupCompleted', false)) {
+		return true;
+	}
+	return runInitialSetup(context, watchCoordinator, store, output);
+}
+
+async function runInitialSetup(
+	context: vscode.ExtensionContext,
+	watchCoordinator: WatchCoordinator,
+	store: FeatureStore,
+	output: vscode.LogOutputChannel,
+): Promise<boolean> {
 	const configuration = vscode.workspace.getConfiguration('speckitBoard');
-	const configuredRoot = configuration.get<string>('defaultSpecRoot', '').trim();
-	const promptStateKey = 'speckitBoard.defaultSpecRootPrompted';
-	if (configuredRoot !== '' || context.globalState.get<boolean>(promptStateKey, false)) {
-		return;
+	const start = await vscode.window.showInformationMessage(
+		'Spec Kit Dashboard needs a short initial setup before it can be used. You will choose the interface language, work item integration, and specification folder.',
+		{ modal: true },
+		'Start setup',
+	);
+	if (start !== 'Start setup') {
+		return false;
 	}
 
-	const changed = await selectDefaultSpecRoot(context);
-	await context.globalState.update(promptStateKey, true);
-	if (changed) {
-		await watchCoordinator.rebuild();
-		await refreshStore(store, output);
+	const language = await vscode.window.showQuickPick([
+		{ label: 'English', value: 'en' as const, description: 'Use the extension in English' },
+		{ label: 'Deutsch', value: 'de' as const, description: 'Erweiterung auf Deutsch verwenden' },
+	], { title: 'Spec Kit Dashboard Setup (1/3)', placeHolder: 'Choose the interface language', ignoreFocusOut: true });
+	if (language === undefined) {
+		return false;
 	}
+	await configuration.update('language', language.value, vscode.ConfigurationTarget.Global);
+
+	const azureDevOps = await vscode.window.showQuickPick([
+		{ label: language.value === 'de' ? 'Nein, lokale Specifications verwenden' : 'No, use local specifications', value: false, description: language.value === 'de' ? 'Keine Verbindung mit Azure DevOps herstellen' : 'Do not connect to Azure DevOps' },
+		{ label: language.value === 'de' ? 'Ja, Azure DevOps verwenden' : 'Yes, use Azure DevOps', value: true, description: language.value === 'de' ? 'Workitems und Backlog aus Azure DevOps laden' : 'Load work items and backlog from Azure DevOps' },
+	], { title: `Spec Kit Dashboard Setup (2/3)`, placeHolder: language.value === 'de' ? 'Verwenden Sie Azure DevOps?' : 'Do you use Azure DevOps?', ignoreFocusOut: true });
+	if (azureDevOps === undefined) {
+		return false;
+	}
+	await configuration.update('azureDevOps.enabled', azureDevOps.value, vscode.ConfigurationTarget.Global);
+
+	const folderAction = await vscode.window.showInformationMessage(
+		language.value === 'de'
+			? 'Wählen Sie optional einen Standardordner, der Ihre Spec-Kit-Specifications enthält. Dieser Ordner steht in allen VS-Code-Workspaces zur Verfügung. Ohne Standardordner werden die konfigurierten Ordner des aktuellen Workspaces verwendet.'
+			: 'Optionally choose a default folder containing your Spec Kit specifications. This folder is available in every VS Code workspace. Without one, the configured folders in the current workspace are used.',
+		{ modal: true },
+		language.value === 'de' ? 'Ordner auswählen' : 'Select folder',
+		language.value === 'de' ? 'Workspace verwenden' : 'Use workspace',
+	);
+	if (folderAction === undefined) {
+		return false;
+	}
+	if (folderAction === 'Select folder' || folderAction === 'Ordner auswählen') {
+		if (!await selectDefaultSpecRoot(context)) {
+			return false;
+		}
+	}
+
+	await configuration.update('setupCompleted', true, vscode.ConfigurationTarget.Global);
+	await watchCoordinator.rebuild();
+	await refreshStore(store, output);
+	await vscode.window.showInformationMessage(language.value === 'de' ? 'Spec Kit Dashboard ist eingerichtet.' : 'Spec Kit Dashboard setup is complete.');
+	return true;
 }
 
 async function selectDefaultSpecRoot(context: vscode.ExtensionContext): Promise<boolean> {
+	const language = getUiLanguage();
 	const configuredRoot = vscode.workspace
 		.getConfiguration('speckitBoard')
 		.get<string>('defaultSpecRoot', '')
@@ -118,8 +172,8 @@ async function selectDefaultSpecRoot(context: vscode.ExtensionContext): Promise<
 		canSelectFolders: true,
 		canSelectMany: false,
 		defaultUri: configuredRoot === '' ? undefined : vscode.Uri.file(configuredRoot),
-		openLabel: 'Use as default Spec folder',
-		title: 'Select the folder containing your Spec Kit features',
+		openLabel: localize(language, 'Use as default Spec folder'),
+		title: localize(language, 'Select the folder containing your Spec Kit features'),
 	});
 	const selectedRoot = selection?.[0];
 	if (selectedRoot === undefined) {
@@ -143,9 +197,10 @@ async function refreshStore(store: FeatureStore, output: vscode.LogOutputChannel
 }
 
 async function createFeature(locator: WorkspaceSpecLocator, store: FeatureStore, output: vscode.LogOutputChannel): Promise<void> {
+	const language = getUiLanguage();
 	const roots = await locator.locate();
 	if (roots.length === 0) {
-		await vscode.window.showErrorMessage('No configured Spec Kit root was found in the workspace.');
+		await vscode.window.showErrorMessage(localize(language, 'No configured Spec Kit root was found in the workspace.'));
 		return;
 	}
 
@@ -157,7 +212,7 @@ async function createFeature(locator: WorkspaceSpecLocator, store: FeatureStore,
 				description: root.workspaceFolder.name,
 				root,
 			})),
-			{ placeHolder: 'Select the Spec Kit root for the new feature' },
+			{ placeHolder: localize(language, 'Select the Spec Kit root for the new feature') },
 		).then(selection => selection?.root);
 	if (selectedRoot === undefined) {
 		return;
@@ -170,13 +225,13 @@ async function createFeature(locator: WorkspaceSpecLocator, store: FeatureStore,
 	try {
 		featurePattern = new RegExp(patternText, 'u');
 	} catch {
-		await vscode.window.showErrorMessage(`The configured feature folder pattern is invalid: ${patternText}`);
+		await vscode.window.showErrorMessage(`${localize(language, 'The configured feature folder pattern is invalid:')} ${patternText}`);
 		return;
 	}
 
 	const folderName = await vscode.window.showInputBox({
-		prompt: 'Enter the feature folder name',
-		placeHolder: '170300-mein-feature',
+		prompt: localize(language, 'Enter the feature folder name'),
+		placeHolder: '170300-my-feature',
 		validateInput: async value => validateFeatureFolderName(value, featurePattern, selectedRoot.uri),
 	});
 	if (folderName === undefined) {
@@ -193,18 +248,20 @@ async function createFeature(locator: WorkspaceSpecLocator, store: FeatureStore,
 		await vscode.commands.executeCommand('speckitBoard.openBoard', store.snapshot.find(feature => feature.rootUri === featureUri.toString())?.key);
 	} catch (error) {
 		output.error(`Unable to create feature ${folderName}.`, error);
-		await vscode.window.showErrorMessage(`Feature ${folderName} could not be created.`);
+		await vscode.window.showErrorMessage(`${localize(language, 'Feature')} ${folderName} ${localize(language, 'could not be created.')}`);
 	}
 }
 
 async function deleteFeature(node: FeatureNode, store: FeatureStore, output: vscode.LogOutputChannel): Promise<void> {
+	const language = getUiLanguage();
 	const { feature } = node;
+	const deleteLabel = localize(language, 'Delete Feature');
 	const confirmation = await vscode.window.showWarningMessage(
-		`Delete feature ${feature.id} - ${feature.title}?`,
-		{ modal: true, detail: `The complete folder ${vscode.Uri.parse(feature.rootUri).fsPath} will be moved to the trash.` },
-		'Delete Feature',
+		`${localize(language, 'Delete feature')} ${feature.id} - ${feature.title}?`,
+		{ modal: true, detail: `${localize(language, 'The complete folder')} ${vscode.Uri.parse(feature.rootUri).fsPath} ${localize(language, 'will be moved to the trash.')}` },
+		deleteLabel,
 	);
-	if (confirmation !== 'Delete Feature') {
+	if (confirmation !== deleteLabel) {
 		return;
 	}
 
@@ -213,25 +270,26 @@ async function deleteFeature(node: FeatureNode, store: FeatureStore, output: vsc
 		await refreshStore(store, output);
 	} catch (error) {
 		output.error(`Unable to delete feature ${feature.id}.`, error);
-		await vscode.window.showErrorMessage(`Feature ${feature.id} could not be deleted.`);
+		await vscode.window.showErrorMessage(`${localize(language, 'Feature')} ${feature.id} ${localize(language, 'could not be deleted.')}`);
 	}
 }
 
 async function validateFeatureFolderName(value: string, pattern: RegExp, rootUri: vscode.Uri): Promise<string | undefined> {
+	const language = getUiLanguage();
 	const folderName = value.trim();
 	if (folderName === '') {
-		return 'Enter a feature folder name.';
+		return localize(language, 'Enter a feature folder name.');
 	}
 	if (folderName !== value || folderName.includes('/') || folderName.includes('\\') || !pattern.test(folderName)) {
-		return 'Use a valid feature folder name such as 170300-mein-feature.';
+		return localize(language, 'Use a valid feature folder name such as 170300-my-feature.');
 	}
 	try {
 		await vscode.workspace.fs.stat(vscode.Uri.joinPath(rootUri, folderName));
-		return 'A feature with this folder name already exists.';
+		return localize(language, 'A feature with this folder name already exists.');
 	} catch (error) {
 		return error instanceof vscode.FileSystemError && error.code === 'FileNotFound'
 			? undefined
-			: 'The feature folder could not be checked.';
+			: localize(language, 'The feature folder could not be checked.');
 	}
 }
 

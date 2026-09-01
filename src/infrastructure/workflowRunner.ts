@@ -56,13 +56,13 @@ export class WorkflowRunner implements vscode.Disposable {
 	public async run(request: WorkflowRunRequest, token: vscode.CancellationToken): Promise<WorkflowRunResult> {
 		const subagentTool = vscode.lm.tools.find(tool => tool.name === 'runSubagent');
 		if (subagentTool === undefined) {
-			throw new Error('Das Copilot-Werkzeug runSubagent ist nicht verfügbar. GitHub Copilot Chat muss installiert und aktiviert sein.');
+			throw new Error('The Copilot runSubagent tool is unavailable. GitHub Copilot Chat must be installed and enabled.');
 		}
 
 		const models = await vscode.lm.selectChatModels({ id: request.modelId });
 		const model = models[0];
 		if (model === undefined) {
-			throw new Error('Das ausgewählte KI-Modell ist nicht mehr verfügbar. Bitte ein anderes Modell auswählen.');
+			throw new Error('The selected AI model is no longer available. Select another model.');
 		}
 
 		const runId = randomUUID();
@@ -78,7 +78,7 @@ export class WorkflowRunner implements vscode.Disposable {
 				const pending = this.pendingRuns.get(runId);
 				if (pending !== undefined) {
 					this.finishPendingRun(runId, pending);
-					reject(new Error('Der Spec Kit Chat konnte nicht gestartet werden. Bitte GitHub Copilot Chat prüfen und erneut versuchen.'));
+					reject(new Error('Spec Kit Chat could not be started. Check GitHub Copilot Chat and try again.'));
 				}
 			}, 30_000);
 			this.pendingRuns.set(runId, { request, model, cancellationToken: token, resolve, reject, cancelSubscription, startupTimeout });
@@ -109,7 +109,7 @@ export class WorkflowRunner implements vscode.Disposable {
 		const runId = request.prompt.trim();
 		const pending = request.command === 'run' ? this.pendingRuns.get(runId) : undefined;
 		if (pending === undefined) {
-			return { errorDetails: { message: 'Dieser Spec Kit Board-Lauf ist nicht mehr aktiv. Bitte den Schritt erneut im Dashboard starten.' } };
+			return { errorDetails: { message: 'This Spec Kit Dashboard run is no longer active. Start the step again from the dashboard.' } };
 		}
 		clearTimeout(pending.startupTimeout);
 		const linkedCancellation = new vscode.CancellationTokenSource();
@@ -118,7 +118,7 @@ export class WorkflowRunner implements vscode.Disposable {
 			pending.cancellationToken.onCancellationRequested(() => linkedCancellation.cancel()),
 		];
 		const agentName = workflowAgents[pending.request.step];
-		response.progress(`Starte ${agentName} ...`);
+		response.progress(`Starting ${agentName} ...`);
 		try {
 			const enforcedModel = isAutoWorkflowModelId(pending.request.modelId)
 				? {}
@@ -127,7 +127,7 @@ export class WorkflowRunner implements vscode.Disposable {
 				toolInvocationToken: request.toolInvocationToken,
 				input: {
 					prompt: createAgentPrompt(pending.request),
-					description: `${workflowStepLabel(pending.request.step)} für #${pending.request.workItem.id}`,
+					description: `${workflowStepLabel(pending.request.step)} for #${pending.request.workItem.id}`,
 					agentName,
 					...enforcedModel,
 				},
@@ -138,7 +138,7 @@ export class WorkflowRunner implements vscode.Disposable {
 				.join('\n')
 				.trim();
 			const workflowResult = parseAgentResult(text, agentName);
-			response.markdown(workflowResult.text || `${agentName} wartet auf eine Rückfrage in Spec Kit Board.`);
+			response.markdown(workflowResult.text || `${agentName} is waiting for an answer in Spec Kit Dashboard.`);
 			pending.resolve(workflowResult);
 			return { metadata: { runId, step: pending.request.step } };
 		} catch (error) {
@@ -161,37 +161,37 @@ export class WorkflowRunner implements vscode.Disposable {
 }
 
 function createAgentPrompt(request: WorkflowRunRequest): string {
-	return `Führe den Spec Kit Schritt ${workflowStepLabel(request.step)} vollständig aus.
+	return `Complete the Spec Kit ${workflowStepLabel(request.step)} step.
 
-Die Sitzung wird ausschließlich in Spec Kit Board dargestellt. Verwende keine interaktive Rückfrage-Oberfläche. Wenn eine blockierende fachliche Entscheidung benötigt wird, beende deine Antwort stattdessen exakt mit diesem Marker:
-<SPECKIT_CLARIFICATION>{"question":"Eine konkrete Frage","options":["Option A","Option B"]}</SPECKIT_CLARIFICATION>
-Lasse options leer, wenn keine sinnvollen festen Antworten existieren. Stelle höchstens eine blockierende Frage pro Ausführung.
+The session is displayed exclusively in Spec Kit Dashboard. Do not use an interactive question UI. If a blocking product decision is required, end your response with exactly this marker:
+<SPECKIT_CLARIFICATION>{"question":"A specific question","options":["Option A","Option B"]}</SPECKIT_CLARIFICATION>
+Leave options empty when no meaningful fixed answers exist. Ask no more than one blocking question per run.
 
-AZURE-DEVOPS-WORKITEM
+WORK ITEM
 ID: ${request.workItem.id}
-Titel: ${request.workItem.title}
+Title: ${request.workItem.title}
 Status: ${request.workItem.state}
-Beschreibung: ${plainText(request.workItem.description ?? 'Nicht angegeben')}
-Akzeptanzkriterien: ${plainText(request.workItem.acceptanceCriteria ?? 'Nicht angegeben')}
-Aktuelles Feature-Verzeichnis: ${request.featureDirectory ?? 'Noch nicht angelegt'}
+Description: ${plainText(request.workItem.description ?? 'Not provided')}
+Acceptance criteria: ${plainText(request.workItem.acceptanceCriteria ?? 'Not provided')}
+Current feature directory: ${request.featureDirectory ?? 'Not created yet'}
 
-ANWEISUNG AUS DEM ARBEITSBEREICH
-${request.instruction.trim() || `Führe ${workflowStepLabel(request.step)} für dieses Workitem aus.`}`;
+WORKSPACE INSTRUCTION
+${request.instruction.trim() || `Run ${workflowStepLabel(request.step)} for this work item.`}`;
 }
 
 function parseAgentResult(text: string, agentName: string): WorkflowRunResult {
 	const match = clarificationPattern.exec(text);
 	if (match === null) {
-		return { text: text || `${agentName} wurde ohne Textausgabe beendet.` };
+		return { text: text || `${agentName} completed without text output.` };
 	}
 	let value: unknown;
 	try {
 		value = JSON.parse(match[1]);
 	} catch {
-		throw new Error(`${agentName} hat eine ungültige strukturierte Rückfrage zurückgegeben.`);
+		throw new Error(`${agentName} returned an invalid structured question.`);
 	}
 	if (!isRecord(value) || typeof value.question !== 'string' || value.question.trim() === '') {
-		throw new Error(`${agentName} hat eine Rückfrage ohne gültigen Fragetext zurückgegeben.`);
+		throw new Error(`${agentName} returned a question without valid text.`);
 	}
 	const options = Array.isArray(value.options)
 		? value.options.filter((option): option is string => typeof option === 'string').slice(0, 6)

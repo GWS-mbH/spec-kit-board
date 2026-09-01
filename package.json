@@ -1,13 +1,17 @@
 {
-  "name": "speckit-board",
-  "displayName": "Spec Kit Board",
+  "name": "spec-kit-dashboard",
+  "displayName": "Spec Kit Dashboard",
   "description": "Manage Spec Kit features, guided AI workflows, artifacts, and implementation tasks in one VS Code dashboard.",
   "version": "0.0.4",
-  "publisher": "NilsBeckmann",
+  "publisher": "GWS-ms",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "https://github.com/GWS-mbH/spec-kit-board.git"
+  },
+  "homepage": "https://github.com/GWS-mbH/spec-kit-board#readme",
+  "bugs": {
+    "url": "https://github.com/GWS-mbH/spec-kit-board/issues"
   },
   "preview": true,
   "keywords": [
@@ -49,7 +53,7 @@
       "activitybar": [
         {
           "id": "speckitBoard",
-          "title": "Spec Kit Board",
+          "title": "Spec Kit Dashboard",
           "icon": "resources/seedling.svg"
         }
       ]
@@ -58,7 +62,8 @@
       "speckitBoard": [
         {
           "id": "speckitBoard.features",
-          "name": "Features",
+          "name": "Specifications",
+          "type": "webview",
           "icon": "resources/seedling.svg"
         }
       ]
@@ -66,52 +71,58 @@
     "viewsWelcome": [
       {
         "view": "speckitBoard.features",
-        "contents": "No Spec Kit features loaded.\n[Create Feature](command:speckitBoard.createFeature)\n[Open Board](command:speckitBoard.openBoard)"
+        "contents": "No Spec Kit features loaded.\n[Create Feature](command:speckitBoard.createFeature)\n[Open Dashboard](command:speckitBoard.openBoard)"
       }
     ],
     "commands": [
       {
         "command": "speckitBoard.openBoard",
         "title": "Open Dashboard",
-        "category": "Spec Kit Board",
+        "category": "Spec Kit Dashboard",
         "icon": "$(layout)"
       },
       {
         "command": "speckitBoard.refresh",
         "title": "Refresh",
-        "category": "Spec Kit Board",
+        "category": "Spec Kit Dashboard",
         "icon": "$(refresh)"
       },
       {
         "command": "speckitBoard.createFeature",
         "title": "Create Feature",
-        "category": "Spec Kit Board",
+        "category": "Spec Kit Dashboard",
         "icon": "$(add)"
       },
       {
         "command": "speckitBoard.deleteFeature",
         "title": "Delete Feature",
-        "category": "Spec Kit Board",
+        "category": "Spec Kit Dashboard",
         "icon": "$(trash)"
       },
       {
         "command": "speckitBoard.selectDefaultSpecRoot",
         "title": "Select Default Spec Folder",
-        "category": "Spec Kit Board",
+        "category": "Spec Kit Dashboard",
         "icon": "$(folder-opened)"
+      },
+      {
+        "command": "speckitBoard.configure",
+        "title": "Run Setup",
+        "category": "Spec Kit Dashboard",
+        "icon": "$(settings-gear)"
       }
     ],
     "chatParticipants": [
       {
         "id": "speckitBoard.workflow",
         "name": "speckitBoard",
-        "fullName": "Spec Kit Board Workflow",
-        "description": "Runs the active Spec Kit Board workflow step with its mandatory custom agent.",
+        "fullName": "Spec Kit Dashboard Workflow",
+        "description": "Runs the active Spec Kit Dashboard workflow step with its mandatory custom agent.",
         "isSticky": true,
         "commands": [
           {
             "name": "run",
-            "description": "Run a workflow request started from Spec Kit Board."
+            "description": "Run a workflow request started from Spec Kit Dashboard."
           }
         ]
       }
@@ -122,11 +133,6 @@
           "command": "speckitBoard.createFeature",
           "when": "view == speckitBoard.features",
           "group": "navigation@1"
-        },
-        {
-          "command": "speckitBoard.openBoard",
-          "when": "view == speckitBoard.features",
-          "group": "navigation@2"
         },
         {
           "command": "speckitBoard.refresh",
@@ -143,8 +149,34 @@
       ]
     },
     "configuration": {
-      "title": "Spec Kit Board",
+      "title": "Spec Kit Dashboard",
       "properties": {
+        "speckitBoard.setupCompleted": {
+          "type": "boolean",
+          "default": false,
+          "description": "Indicates whether the initial Spec Kit Dashboard setup has been completed.",
+          "scope": "machine"
+        },
+        "speckitBoard.language": {
+          "type": "string",
+          "enum": [
+            "en",
+            "de"
+          ],
+          "enumDescriptions": [
+            "English",
+            "Deutsch"
+          ],
+          "default": "en",
+          "description": "Language used by the Spec Kit Dashboard interface.",
+          "scope": "machine"
+        },
+        "speckitBoard.azureDevOps.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Connect Spec Kit Dashboard to Azure DevOps for work items and backlog integration.",
+          "scope": "machine"
+        },
         "speckitBoard.defaultSpecRoot": {
           "type": "string",
           "default": "",
@@ -263,7 +295,7 @@
     "watch:esbuild": "node esbuild.js --watch",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
     "package": "npm run check-types && npm run lint && node esbuild.js --production",
-    "package:vsix": "vsce package --allow-missing-repository --out spec-kit-board.vsix",
+    "package:vsix": "vsce package --allow-missing-repository --out spec-kit-dashboard.vsix",
     "compile-tests": "tsc -p tsconfig.integration.json --outDir out",
     "watch-tests": "tsc -p tsconfig.integration.json -w --outDir out",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
