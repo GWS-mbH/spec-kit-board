@@ -8,7 +8,7 @@ The extension reads your workspace files directly. Your specifications remain ve
 
 - **Feature overview:** Discover Spec Kit feature folders across single-root and multi-root workspaces and see lifecycle, progress, blockers, and test evidence at a glance.
 - **Guided workflow:** Run Specify, optional Clarify, Plan, Tasks, and Implement from one workspace with prerequisite-aware navigation.
-- **AI agents:** Delegate each workflow step to its matching Spec Kit custom agent and choose from the language models available in VS Code.
+- **Agent skills:** Run each workflow step with its matching Spec Kit workspace skill, including project-specific hooks, and choose from the language models available in VS Code.
 - **Azure DevOps backlog:** Load Features from a configured team backlog or by work item ID, then filter by text, state, and assignee.
 - **Implementation board:** Track tasks through Planned, Doing, For Review, Approved, and Done, including agent metadata and subtask progress.
 - **Artifact reader:** Render Markdown, JSON, YAML, CSV, and text files, follow safe document links, and jump back to source.
@@ -21,9 +21,11 @@ The extension reads your workspace files directly. Your specifications remain ve
 
 Select an Azure DevOps Feature, prepare its branch, and move through the complete Spec Kit lifecycle from the **Arbeitsbereich** view. Forward steps unlock when their required predecessor artifacts exist; completed steps remain available for review.
 
+The guided workflow integration is based on **Spec Kit 1.0.3**, including its `SKILL.md` workflows and extension hooks.
+
 ![Azure DevOps work item selection](resources/screenshots/workitem.png)
 
-| Step | Agent | Result |
+| Step | Skill | Result |
 | --- | --- | --- |
 | Specify | `speckit-specify` | Creates or updates the feature specification |
 | Clarify | `speckit-clarify` | Resolves open product decisions when needed |
@@ -85,9 +87,10 @@ specs/
 ## Requirements
 
 - Visual Studio Code 1.125 or newer.
+- Spec Kit 1.0.3 project structure and workflow skills.
 - Feature folders named like `specs/170254-artikel-naehrstoffpflege`.
 - Core Markdown artifacts such as `spec.md`, `plan.md`, and `tasks.md`; incomplete folders remain visible.
-- GitHub Copilot Chat with the required Spec Kit custom agents for guided AI workflow execution.
+- GitHub Copilot Chat with the required Spec Kit skills under `.github/skills/` or another supported workspace skill location.
 - A Microsoft account with access to the configured Azure DevOps organization when backlog integration is enabled.
 
 ## Settings

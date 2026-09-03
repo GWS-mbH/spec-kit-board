@@ -55,11 +55,12 @@ describe('WorkflowRunner', () => {
 		});
 	});
 
-	it('delegates Specify to the mandatory speckit-specify agent', async () => {
+	it('loads the mandatory speckit-specify workspace skill', async () => {
 		const runner = new WorkflowRunner();
 		const result = await runner.run({
 			step: 'specify',
 			modelId: 'gpt-5',
+			effort: 'high',
 			instruction: 'Create the specification.',
 			workItem: { id: 170251, title: 'Zertifikat Verkauf Debitor', state: 'New' },
 		}, cancellationToken());
@@ -68,11 +69,12 @@ describe('WorkflowRunner', () => {
 		expect(mocks.invokeTool).toHaveBeenCalledWith('runSubagent', expect.objectContaining({
 			toolInvocationToken: 'chat-token',
 			input: expect.objectContaining({
-				agentName: 'speckit-specify',
 				model: 'GPT-5 (copilot)',
-				prompt: expect.stringContaining('ID: 170251'),
+				reasoningEffort: 'high',
+				prompt: expect.stringMatching(/workspace agent skill `speckit-specify`[\s\S]*every registered pre-execution and post-execution hook[\s\S]*ID: 170251/u),
 			}),
 		}), expect.anything());
+		expect(mocks.invokeTool.mock.calls[0][1].input).not.toHaveProperty('agentName');
 		expect(result).toEqual({ text: 'Specify completed.' });
 	});
 
@@ -81,6 +83,7 @@ describe('WorkflowRunner', () => {
 		await runner.run({
 			step: 'specify',
 			modelId: 'gpt-5',
+			effort: 'default',
 			instruction: 'Restart the specification.',
 			workItem: { id: 170251, title: 'Zertifikat Verkauf Debitor', state: 'New' },
 		}, cancellationToken());
@@ -101,17 +104,18 @@ describe('WorkflowRunner', () => {
 		}));
 	});
 
-	it('delegates optional Clarify to the mandatory speckit-clarify agent', async () => {
+	it('loads the optional speckit-clarify workspace skill', async () => {
 		const runner = new WorkflowRunner();
 		await runner.run({
 			step: 'clarify',
 			modelId: 'gpt-5',
+			effort: 'default',
 			instruction: 'Clarify the specification.',
 			workItem: { id: 170251, title: 'Zertifikat Verkauf Debitor', state: 'New' },
 		}, cancellationToken());
 
 		expect(mocks.invokeTool).toHaveBeenCalledWith('runSubagent', expect.objectContaining({
-			input: expect.objectContaining({ agentName: 'speckit-clarify' }),
+			input: expect.objectContaining({ prompt: expect.stringContaining('workspace agent skill `speckit-clarify`') }),
 		}), expect.anything());
 	});
 
@@ -121,12 +125,14 @@ describe('WorkflowRunner', () => {
 		await runner.run({
 			step: 'specify',
 			modelId: 'copilot/auto',
+			effort: 'default',
 			instruction: 'Create the specification.',
 			workItem: { id: 170251, title: 'Zertifikat Verkauf Debitor', state: 'New' },
 		}, cancellationToken());
 
 		const invocation = mocks.invokeTool.mock.calls[0][1];
 		expect(invocation.input).not.toHaveProperty('model');
+		expect(invocation.input).not.toHaveProperty('reasoningEffort');
 	});
 });
 

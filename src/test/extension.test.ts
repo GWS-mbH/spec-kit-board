@@ -4,7 +4,7 @@ import * as assert from 'assert';
 // as well as import your extension to test it
 import * as vscode from 'vscode';
 
-import { workflowAgents } from '../infrastructure/workflowRunner';
+import { workflowSkills } from '../infrastructure/workflowRunner';
 
 interface ExtensionTestApi {
 	readonly refresh: () => Promise<void>;
@@ -42,8 +42,8 @@ suite('Extension Test Suite', function () {
 		}
 	});
 
-	test('maps every workflow step to its mandatory custom agent', () => {
-		assert.deepStrictEqual(workflowAgents, {
+	test('maps every workflow step to its workspace skill', () => {
+		assert.deepStrictEqual(workflowSkills, {
 			specify: 'speckit-specify',
 			clarify: 'speckit-clarify',
 			plan: 'speckit-plan',

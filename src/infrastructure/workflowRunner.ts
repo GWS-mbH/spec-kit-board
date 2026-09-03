@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import * as vscode from 'vscode';
 
-import { isAutoWorkflowModelId, type AzureDevOpsWorkItem, type WorkflowClarification, type WorkflowStep } from '../domain/workflowModels';
+import { isAutoWorkflowModelId, type AzureDevOpsWorkItem, type WorkflowClarification, type WorkflowEffort, type WorkflowStep } from '../domain/workflowModels';
 
 export interface WorkflowRunRequest {
 	readonly modelId: string;
+	readonly effort: WorkflowEffort;
 	readonly step: WorkflowStep;
 	readonly workItem: AzureDevOpsWorkItem;
 	readonly instruction: string;
@@ -17,7 +18,7 @@ export interface WorkflowRunResult {
 	readonly clarification?: WorkflowClarification;
 }
 
-export const workflowAgents: Readonly<Record<WorkflowStep, string>> = {
+export const workflowSkills: Readonly<Record<WorkflowStep, string>> = {
 	specify: 'speckit-specify',
 	clarify: 'speckit-clarify',
 	plan: 'speckit-plan',
@@ -117,19 +118,22 @@ export class WorkflowRunner implements vscode.Disposable {
 			token.onCancellationRequested(() => linkedCancellation.cancel()),
 			pending.cancellationToken.onCancellationRequested(() => linkedCancellation.cancel()),
 		];
-		const agentName = workflowAgents[pending.request.step];
-		response.progress(`Starting ${agentName} ...`);
+		const skillName = workflowSkills[pending.request.step];
+		response.progress(`Starting ${skillName} ...`);
 		try {
 			const enforcedModel = isAutoWorkflowModelId(pending.request.modelId)
 				? {}
 				: { model: `${pending.model.name} (${pending.model.vendor})` };
+			const enforcedEffort = pending.request.effort === 'default'
+				? {}
+				: { reasoningEffort: pending.request.effort };
 			const toolResult = await vscode.lm.invokeTool('runSubagent', {
 				toolInvocationToken: request.toolInvocationToken,
 				input: {
-					prompt: createAgentPrompt(pending.request),
+					prompt: createSkillPrompt(pending.request, skillName),
 					description: `${workflowStepLabel(pending.request.step)} for #${pending.request.workItem.id}`,
-					agentName,
 					...enforcedModel,
+					...enforcedEffort,
 				},
 			}, linkedCancellation.token);
 			const text = toolResult.content
@@ -137,8 +141,8 @@ export class WorkflowRunner implements vscode.Disposable {
 				.map(part => part.value)
 				.join('\n')
 				.trim();
-			const workflowResult = parseAgentResult(text, agentName);
-			response.markdown(workflowResult.text || `${agentName} is waiting for an answer in Spec Kit Dashboard.`);
+			const workflowResult = parseAgentResult(text, skillName);
+			response.markdown(workflowResult.text || `${skillName} is waiting for an answer in Spec Kit Dashboard.`);
 			pending.resolve(workflowResult);
 			return { metadata: { runId, step: pending.request.step } };
 		} catch (error) {
@@ -160,8 +164,9 @@ export class WorkflowRunner implements vscode.Disposable {
 	}
 }
 
-function createAgentPrompt(request: WorkflowRunRequest): string {
-	return `Complete the Spec Kit ${workflowStepLabel(request.step)} step.
+function createSkillPrompt(request: WorkflowRunRequest, skillName: string): string {
+	return `Load and follow the workspace agent skill \`${skillName}\` from its SKILL.md file to complete the Spec Kit ${workflowStepLabel(request.step)} step.
+Execute the skill's complete workflow, including every registered pre-execution and post-execution hook. Do not substitute a custom agent or recreate the workflow from general knowledge.
 
 The session is displayed exclusively in Spec Kit Dashboard. Do not use an interactive question UI. If a blocking product decision is required, end your response with exactly this marker:
 <SPECKIT_CLARIFICATION>{"question":"A specific question","options":["Option A","Option B"]}</SPECKIT_CLARIFICATION>
@@ -179,19 +184,19 @@ WORKSPACE INSTRUCTION
 ${request.instruction.trim() || `Run ${workflowStepLabel(request.step)} for this work item.`}`;
 }
 
-function parseAgentResult(text: string, agentName: string): WorkflowRunResult {
+function parseAgentResult(text: string, skillName: string): WorkflowRunResult {
 	const match = clarificationPattern.exec(text);
 	if (match === null) {
-		return { text: text || `${agentName} completed without text output.` };
+		return { text: text || `${skillName} completed without text output.` };
 	}
 	let value: unknown;
 	try {
 		value = JSON.parse(match[1]);
 	} catch {
-		throw new Error(`${agentName} returned an invalid structured question.`);
+		throw new Error(`${skillName} returned an invalid structured question.`);
 	}
 	if (!isRecord(value) || typeof value.question !== 'string' || value.question.trim() === '') {
-		throw new Error(`${agentName} returned a question without valid text.`);
+		throw new Error(`${skillName} returned a question without valid text.`);
 	}
 	const options = Array.isArray(value.options)
 		? value.options.filter((option): option is string => typeof option === 'string').slice(0, 6)

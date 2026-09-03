@@ -7,12 +7,12 @@ import sanitizeHtml from 'sanitize-html';
 import * as vscode from 'vscode';
 
 import type { ArtifactKind, ArtifactModel, DashboardModel, FeatureModel, FeatureStatus, ProjectDashboardModel, SourceLocation, TaskModel } from '../domain/models';
-import { canNavigateWorkflowStep, createClarifyChanges, initialWorkflowWorkspaceState, normalizeWorkflowModels, resetWorkflowStepState, suggestSpecBranchName, workflowSteps, type AzureDevOpsWorkItem, type ClarifyChange, type WorkflowModelOption, type WorkflowStep, type WorkflowTimelineEntry, type WorkflowWorkspaceState } from '../domain/workflowModels';
+import { canNavigateWorkflowStep, createClarifyChanges, initialWorkflowWorkspaceState, isWorkflowEffort, normalizeWorkflowModels, resetWorkflowStepState, suggestSpecBranchName, workflowEfforts, workflowSteps, type AzureDevOpsWorkItem, type ClarifyChange, type WorkflowModelOption, type WorkflowStep, type WorkflowTimelineEntry, type WorkflowWorkspaceState } from '../domain/workflowModels';
 import { configureAzureDevOpsIfMissing } from '../infrastructure/azureDevOpsConfiguration';
 import { AzureDevOpsRepository } from '../infrastructure/azureDevOpsRepository';
 import { SpeechSynthesisService } from '../infrastructure/speechSynthesisService';
 import { WorkflowGitRepository } from '../infrastructure/workflowGitRepository';
-import { workflowAgents, WorkflowRunner } from '../infrastructure/workflowRunner';
+import { workflowSkills, WorkflowRunner } from '../infrastructure/workflowRunner';
 import { germanTranslations, getUiLanguage, type UiLanguage } from '../localization';
 
 const dashboardViews = [
@@ -66,6 +66,7 @@ interface WebviewMessage {
 	readonly currentPath?: unknown;
 	readonly workItemId?: unknown;
 	readonly modelId?: unknown;
+	readonly effort?: unknown;
 	readonly step?: unknown;
 	readonly instruction?: unknown;
 	readonly answer?: unknown;
@@ -136,7 +137,13 @@ export class BoardPanel implements vscode.Disposable {
 		this.sidebarCollapsed = context.workspaceState.get<boolean>('speckitBoard.sidebarCollapsed', false);
 		this.hiddenArtifactViews = new Set((context.workspaceState.get<string[]>('speckitBoard.hiddenArtifactViews', [])).filter(isOptionalArtifactView));
 		const storedWorkflow = context.workspaceState.get<WorkflowWorkspaceState>('speckitBoard.workflowWorkspace');
-		this.workflowState = storedWorkflow === undefined ? initialWorkflowWorkspaceState : { ...storedWorkflow, running: false, runningSince: undefined, pushingStep: undefined };
+		this.workflowState = storedWorkflow === undefined ? initialWorkflowWorkspaceState : {
+			...storedWorkflow,
+			selectedEffort: isWorkflowEffort(storedWorkflow.selectedEffort) ? storedWorkflow.selectedEffort : 'default',
+			running: false,
+			runningSince: undefined,
+			pushingStep: undefined,
+		};
 		this.modelSubscription = vscode.lm.onDidChangeChatModels(() => { void this.refreshWorkflowModels(); });
 	}
 
@@ -146,7 +153,7 @@ export class BoardPanel implements vscode.Disposable {
 
 		if (this.panel !== undefined) {
 			if (selectedFeature === undefined) {
-				this.workflowState = { ...initialWorkflowWorkspaceState, selectedModelId: this.workflowState.selectedModelId };
+				this.workflowState = resetWorkflowWorkspace(this.workflowState);
 				void this.persistWorkflowState();
 			}
 			this.render();
@@ -157,7 +164,7 @@ export class BoardPanel implements vscode.Disposable {
 			return;
 		}
 
-		this.workflowState = { ...initialWorkflowWorkspaceState, selectedModelId: this.workflowState.selectedModelId };
+		this.workflowState = resetWorkflowWorkspace(this.workflowState);
 
 		this.panel = vscode.window.createWebviewPanel(
 			'speckitBoard.dashboard',
@@ -240,7 +247,7 @@ export class BoardPanel implements vscode.Disposable {
 		}
 
 		if (message.type === 'changeWorkItem' && !this.workflowState.running) {
-			this.workflowState = { ...initialWorkflowWorkspaceState, selectedModelId: this.workflowState.selectedModelId };
+			this.workflowState = resetWorkflowWorkspace(this.workflowState);
 			this.selectedFeatureKey = undefined;
 			await Promise.all([
 				this.persistWorkflowState(),
@@ -272,6 +279,12 @@ export class BoardPanel implements vscode.Disposable {
 
 		if (message.type === 'selectModel' && typeof message.modelId === 'string') {
 			this.workflowState = { ...this.workflowState, selectedModelId: message.modelId, error: undefined };
+			await this.persistWorkflowState();
+			return;
+		}
+
+		if (message.type === 'selectEffort' && typeof message.effort === 'string' && isWorkflowEffort(message.effort)) {
+			this.workflowState = { ...this.workflowState, selectedEffort: message.effort, error: undefined };
 			await this.persistWorkflowState();
 			return;
 		}
@@ -373,7 +386,7 @@ export class BoardPanel implements vscode.Disposable {
 			if (changedFeature) {
 				const selectedFeature = this.features.find(feature => feature.key === nextFeatureKey);
 				if (selectedFeature === undefined) {
-					this.workflowState = { ...initialWorkflowWorkspaceState, selectedModelId: this.workflowState.selectedModelId };
+					this.workflowState = resetWorkflowWorkspace(this.workflowState);
 					await this.persistWorkflowState();
 					this.render();
 				} else {
@@ -486,6 +499,7 @@ export class BoardPanel implements vscode.Disposable {
 				branchName,
 				branchReady: this.project?.gitBranch === branchName,
 				selectedModelId: this.workflowState.selectedModelId,
+				selectedEffort: this.workflowState.selectedEffort,
 				currentStep: this.inferWorkflowStep(workItem.id),
 			};
 			const feature = this.features.find(candidate => candidate.id === String(workItem.id));
@@ -597,7 +611,7 @@ export class BoardPanel implements vscode.Disposable {
 		}
 		await vscode.workspace.fs.delete(vscode.Uri.parse(feature.rootUri), { recursive: true, useTrash: true });
 		if (this.workflowState.workItem?.id === Number(feature.id)) {
-			this.workflowState = { ...initialWorkflowWorkspaceState, selectedModelId: this.workflowState.selectedModelId };
+			this.workflowState = resetWorkflowWorkspace(this.workflowState);
 			await this.persistWorkflowState();
 		}
 		this.selectedFeatureKey = undefined;
@@ -650,6 +664,7 @@ export class BoardPanel implements vscode.Disposable {
 		try {
 			const result = await this.workflowRunner.run({
 				modelId,
+				effort: this.workflowState.selectedEffort,
 				step,
 				workItem,
 				instruction,
@@ -1109,6 +1124,7 @@ function createDashboardHtml(
 		document.getElementById('open-workitem')?.addEventListener('click', () => vscode.postMessage({ type: 'openWorkItem' }));
 		document.getElementById('change-workitem')?.addEventListener('click', () => vscode.postMessage({ type: 'changeWorkItem' }));
 		document.getElementById('workflow-model')?.addEventListener('change', event => vscode.postMessage({ type: 'selectModel', modelId: event.currentTarget.value }));
+		document.getElementById('workflow-effort')?.addEventListener('change', event => vscode.postMessage({ type: 'selectEffort', effort: event.currentTarget.value }));
 		for (const step of document.querySelectorAll('[data-workflow-step]')) step.addEventListener('click', () => vscode.postMessage({ type: 'selectWorkflowStep', step: step.dataset.workflowStep }));
 		for (const reset of document.querySelectorAll('[data-reset-workflow-step]')) reset.addEventListener('click', () => vscode.postMessage({ type: 'resetWorkflowStep', step: reset.dataset.resetWorkflowStep }));
 		for (const push of document.querySelectorAll('[data-push-workflow-step]')) push.addEventListener('click', () => vscode.postMessage({ type: 'pushWorkflowStep', step: push.dataset.pushWorkflowStep }));
@@ -1238,6 +1254,7 @@ function createDashboardHtml(
 			const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 			while (walker.nextNode()) {
 				const node = walker.currentNode;
+				if (node.parentElement?.closest('[data-preserve-language]')) continue;
 				const value = node.textContent?.trim();
 				if (value && germanTranslations[value]) node.textContent = node.textContent.replace(value, germanTranslations[value]);
 			}
@@ -1287,12 +1304,12 @@ function createNavigation(features: readonly FeatureModel[], selectedKey: string
 		const status = selectedFeature === undefined || selectedFeature.id !== String(workItemId) ? undefined : workflowForFeature(selectedFeature)[item.view];
 		const icon = status === 'complete' ? '✅' : status === 'in-progress' ? '🔄' : status === 'pending' ? '⏳' : item.icon;
 		const iconTitle = status === 'complete' ? 'Completed' : status === 'in-progress' ? 'In progress' : status === 'pending' ? 'Pending' : '';
-		return `<button class="nav-item${item.view === activeView ? ' active' : ''}" type="button" data-view="${item.view}" data-default-icon="${item.icon}"${section === 'workflowArtifacts' ? ' data-workflow-artifact="true"' : ''}${available ? '' : ' disabled'}><span class="nav-icon"${iconTitle === '' ? '' : ` title="${iconTitle}"`}>${escapeHtml(icon)}</span><span>${escapeHtml(item.label)}</span></button>`;
+		return `<button class="nav-item${item.view === activeView ? ' active' : ''}" type="button" data-view="${item.view}" data-default-icon="${item.icon}"${section === 'workflowArtifacts' ? ' data-workflow-artifact="true" data-preserve-language' : ''}${available ? '' : ' disabled'}><span class="nav-icon"${iconTitle === '' ? '' : ` title="${iconTitle}"`}>${escapeHtml(icon)}</span><span>${escapeHtml(item.label)}</span></button>`;
 		}).join('');
 	const visibilityOptions = navigationItems.filter(item => item.section === 'workflowArtifacts' || item.section === 'supportingArtifacts' || item.section === 'system').map(item => {
 		const fixed = item.section === 'workflowArtifacts';
 		const paths = navigationItemPaths(item, selectedFeature, project);
-		return `<label class="nav-config-item"><input type="checkbox" data-artifact-visibility="${item.view}"${fixed || !hiddenArtifactViews.has(item.view) ? ' checked' : ''}${fixed ? ' disabled' : ''}><span><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(paths)}</small></span></label>`;
+		return `<label class="nav-config-item"${fixed ? ' data-preserve-language' : ''}><input type="checkbox" data-artifact-visibility="${item.view}"${fixed || !hiddenArtifactViews.has(item.view) ? ' checked' : ''}${fixed ? ' disabled' : ''}><span><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(paths)}</small></span></label>`;
 	}).join('');
 	const top = `<div class="nav-top">${createItems('top')}</div>`;
 	const workflow = `<details class="nav-group" open><summary>Workflow</summary>${createItems('workflow')}</details>`;
@@ -1363,6 +1380,7 @@ function createWorkflowWorkspace(state: WorkflowWorkspaceState, models: readonly
 	const workItem = state.workItem;
 	const matchingFeature = workItem === undefined ? undefined : features.find(feature => feature.id === String(workItem.id));
 	const modelOptions = models.map(model => `<option value="${escapeHtml(model.id)}"${model.id === state.selectedModelId ? ' selected' : ''}>${escapeHtml(model.name === 'Auto' ? model.name : `${model.name} · ${model.family}`)}</option>`).join('');
+	const effortOptions = workflowEfforts.map(effort => `<option value="${effort}"${effort === state.selectedEffort ? ' selected' : ''}>${escapeHtml(workflowEffortLabel(effort))}</option>`).join('');
 	if (workItem === undefined) {
 		return `<header class="view-header workflow-hero"><div><p class="eyebrow">Workflow</p><h1>Spec Kit workspace</h1><p>Select a specification or work item to start the guided workflow.</p></div><button class="source-button" type="button" data-navigate-view="workitem">Select work item</button></header>`;
 	}
@@ -1376,7 +1394,7 @@ function createWorkflowWorkspace(state: WorkflowWorkspaceState, models: readonly
 			? state.currentStep === 'clarify' ? 'current' : 'optional'
 			: state.currentStep === step ? 'current' : completedSteps.has(step) ? 'complete' : 'pending';
 		const marker = step === 'clarify' ? '?' : status === 'complete' ? '✓' : workflowStepNumber(step);
-		const hint = state.running ? 'Agent is running' : canNavigate ? workflowStepHint(step) : workflowStepLockedHint(step);
+		const hint = state.running ? 'Skill is running' : canNavigate ? workflowStepHint(step) : workflowStepLockedHint(step);
 		return `<div class="workflow-step-item"><button type="button" class="workflow-step ${status}${canNavigate ? '' : ' locked'}" data-workflow-step="${step}"${disabled ? ' disabled' : ''} title="${escapeHtml(hint)}"><span>${marker}</span><strong>${workflowStepLabel(step)}</strong><small>${escapeHtml(hint)}</small></button><button class="workflow-step-reset" type="button" data-reset-workflow-step="${step}" title="Reset ${escapeHtml(workflowStepLabel(step))}" aria-label="Reset ${escapeHtml(workflowStepLabel(step))}"${canReset ? '' : ' disabled'}>&#8634;</button></div>`;
 	}).join('');
 	const artifacts = createWorkflowArtifactOverview(matchingFeature);
@@ -1384,15 +1402,27 @@ function createWorkflowWorkspace(state: WorkflowWorkspaceState, models: readonly
 	const timeline = stepTimeline.length === 0 && !state.running
 		? '<p class="workflow-empty">No interaction yet. Add relevant guidance below and start the current step.</p>'
 		: stepTimeline.map(entry => createWorkflowChatEntry(entry)).join('');
-	const runningEntry = state.running ? createRunningAgentEntry(state, stepTimeline) : '';
+	const runningEntry = state.running ? createRunningSkillEntry(state, stepTimeline) : '';
 	const clarification = state.clarification === undefined ? '' : `<section class="clarification"><p class="eyebrow">Question</p><h3>${escapeHtml(state.clarification.question)}</h3>${state.clarification.options.length === 0 ? '' : `<div class="clarification-options">${state.clarification.options.map(createClarificationOption).join('')}</div>`}<form id="clarification-form"><textarea id="clarification-answer" rows="3" placeholder="Your answer" aria-label="Answer the question"></textarea><button type="submit">Answer and continue</button></form></section>`;
 	const clarifySpec = state.clarifyChanges === undefined ? '' : createClarifyChangesPreview(state.clarifyChanges);
 
 	return `<header class="view-header workflow-header"><div><p class="eyebrow">Work item #${workItem.id}</p><h1>${escapeHtml(workItem.title)}</h1><p>${escapeHtml(workItem.state)}${workItem.assignedTo === undefined ? '' : ` · ${escapeHtml(workItem.assignedTo)}`}</p></div><div class="workflow-header-actions"><span class="workflow-mode">${escapeHtml(workflowStepLabel(state.currentStep))}</span><button class="source-button" type="button" data-navigate-view="workitem">Change work item</button>${workItem.url === '' ? '' : '<button class="source-button" id="open-workitem" type="button">Open in DevOps</button>'}</div></header>
 		${state.error === undefined ? '' : `<p class="workflow-error">${escapeHtml(state.error)}</p>`}
 		<nav class="workflow-steps" aria-label="Spec Kit steps">${steps}</nav>
-		<div class="workflow-layout"><div class="workflow-primary"><section class="panel workflow-conversation"><div class="panel-heading agent-chat-heading"><div><p class="eyebrow">Agent chat · ${escapeHtml(workflowStepLabel(state.currentStep))}</p><h2>${escapeHtml(workflowAgents[state.currentStep])}</h2></div><span class="agent-state ${state.running ? 'running' : ''}">${state.running ? 'Running' : 'Ready'}</span></div><div class="timeline" aria-live="polite">${timeline}${runningEntry}</div>${clarification}<form id="workflow-form" class="workflow-composer"><textarea id="workflow-instruction" rows="4" placeholder="Message ${escapeHtml(workflowAgents[state.currentStep])} ..." aria-label="Message the agent for the current workflow step"${state.running || state.clarification !== undefined ? ' disabled' : ''}></textarea><div><span>${state.running ? 'The agent is processing your message.' : 'Enter inserts a new line · Send starts the agent'}</span>${state.running ? '' : `<button type="submit"${state.clarification !== undefined ? ' disabled' : ''}>${stepTimeline.length === 0 ? 'Start step' : 'Send'}</button>`}</div></form></section>${clarifySpec}</div>
-		<aside class="workflow-aside">${createWorkflowPushPanel(state, matchingFeature)}<section class="panel workflow-settings"><p class="eyebrow">Execution</p><label>Agent</label><strong class="workflow-agent">${escapeHtml(workflowAgents[state.currentStep])}</strong><label for="workflow-model">Implementation model</label><select id="workflow-model"${models.length === 0 || state.running ? ' disabled' : ''}>${models.length === 0 ? '<option>No models available</option>' : modelOptions}</select></section>${artifacts}</aside></div>`;
+		<div class="workflow-layout"><div class="workflow-primary"><section class="panel workflow-conversation"><div class="panel-heading agent-chat-heading"><div><p class="eyebrow"><span>Skill run</span> · <span>${escapeHtml(workflowStepLabel(state.currentStep))}</span></p><h2>${escapeHtml(workflowSkills[state.currentStep])}</h2></div><span class="agent-state ${state.running ? 'running' : ''}">${state.running ? 'Running' : 'Ready'}</span></div><div class="timeline" aria-live="polite">${timeline}${runningEntry}</div>${clarification}<form id="workflow-form" class="workflow-composer"><textarea id="workflow-instruction" rows="4" placeholder="Message ${escapeHtml(workflowSkills[state.currentStep])} ..." aria-label="Message the skill for the current workflow step"${state.running || state.clarification !== undefined ? ' disabled' : ''}></textarea><div><span>${state.running ? 'The skill is processing your message.' : 'Enter inserts a new line · Send starts the skill'}</span>${state.running ? '' : `<button type="submit"${state.clarification !== undefined ? ' disabled' : ''}>${stepTimeline.length === 0 ? 'Start step' : 'Send'}</button>`}</div></form></section>${clarifySpec}</div>
+		<aside class="workflow-aside">${createWorkflowPushPanel(state, matchingFeature)}<section class="panel workflow-settings"><p class="eyebrow">Execution</p><label>Skill</label><strong class="workflow-agent">${escapeHtml(workflowSkills[state.currentStep])}</strong><label for="workflow-model">Implementation model</label><select id="workflow-model"${models.length === 0 || state.running ? ' disabled' : ''}>${models.length === 0 ? '<option>No models available</option>' : modelOptions}</select><label for="workflow-effort">Reasoning effort</label><select id="workflow-effort"${state.running ? ' disabled' : ''}>${effortOptions}</select></section>${artifacts}</aside></div>`;
+}
+
+function workflowEffortLabel(effort: typeof workflowEfforts[number]): string {
+	return ({ default: 'Default', low: 'Low', medium: 'Medium', high: 'High' })[effort];
+}
+
+function resetWorkflowWorkspace(state: WorkflowWorkspaceState): WorkflowWorkspaceState {
+	return {
+		...initialWorkflowWorkspaceState,
+		selectedModelId: state.selectedModelId,
+		selectedEffort: state.selectedEffort,
+	};
 }
 
 function createWorkflowBacklog(workItems: readonly AzureDevOpsWorkItem[], selectedWorkItem: AzureDevOpsWorkItem | undefined): string {
@@ -1463,16 +1493,16 @@ function completedWorkflowSteps(feature: FeatureModel | undefined): ReadonlySet<
 function createWorkflowChatEntry(entry: WorkflowTimelineEntry): string {
 	const author = entry.kind === 'user'
 		? 'You'
-		: entry.kind === 'assistant' ? workflowAgents[entry.step] : entry.kind === 'error' ? 'Error' : 'System';
+		: entry.kind === 'assistant' ? workflowSkills[entry.step] : entry.kind === 'error' ? 'Error' : 'System';
 	const content = entry.kind === 'assistant'
 		? `<div class="chat-content markdown">${renderMarkdown(entry.text)}</div>`
 		: `<p>${escapeHtml(entry.text)}</p>`;
 	return `<article class="timeline-entry ${entry.kind}"><header><strong>${escapeHtml(author)}</strong><span>${formatTimestamp(entry.createdAt)}</span></header>${content}</article>`;
 }
 
-function createRunningAgentEntry(state: WorkflowWorkspaceState, timeline: readonly WorkflowTimelineEntry[]): string {
+function createRunningSkillEntry(state: WorkflowWorkspaceState, timeline: readonly WorkflowTimelineEntry[]): string {
 	const instruction = timeline.slice().reverse().find(entry => entry.kind === 'user')?.text ?? `Run ${workflowStepLabel(state.currentStep)}`;
-	return `<article class="timeline-entry assistant agent-running"><header><strong>${escapeHtml(workflowAgents[state.currentStep])}</strong><span>Agent running</span></header><div class="agent-activity"><i aria-hidden="true"></i><div><strong>Processing ${escapeHtml(workflowStepLabel(state.currentStep))}</strong><p>${escapeHtml(instruction)}</p></div></div><footer><span data-agent-elapsed data-start="${state.runningSince ?? Date.now()}">Running for 0:00</span><button id="workflow-cancel" class="secondary" type="button">Stop</button></footer></article>`;
+	return `<article class="timeline-entry assistant agent-running"><header><strong>${escapeHtml(workflowSkills[state.currentStep])}</strong><span>Skill running</span></header><div class="agent-activity"><i aria-hidden="true"></i><div><strong>Processing ${escapeHtml(workflowStepLabel(state.currentStep))}</strong><p>${escapeHtml(instruction)}</p></div></div><footer><span data-agent-elapsed data-start="${state.runningSince ?? Date.now()}">Running for 0:00</span><button id="workflow-cancel" class="secondary" type="button">Stop</button></footer></article>`;
 }
 
 function workflowStepNumber(step: Exclude<WorkflowStep, 'clarify'>): number {

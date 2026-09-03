@@ -2,7 +2,7 @@
   "name": "spec-kit-dashboard",
   "displayName": "Spec Kit Dashboard",
   "description": "Manage Spec Kit features, guided AI workflows, artifacts, and implementation tasks in one VS Code dashboard.",
-  "version": "0.0.6",
+  "version": "1.0.0",
   "publisher": "GWS-ms",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
@@ -116,7 +116,7 @@
         "id": "speckitBoard.workflow",
         "name": "speckitBoard",
         "fullName": "Spec Kit Dashboard Workflow",
-        "description": "Runs the active Spec Kit Dashboard workflow step with its mandatory custom agent.",
+        "description": "Runs the active Spec Kit Dashboard workflow step with its workspace agent skill.",
         "isSticky": true,
         "commands": [
           {

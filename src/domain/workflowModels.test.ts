@@ -49,6 +49,7 @@ describe('normalizeWorkflowModels', () => {
 describe('resetWorkflowStepState', () => {
 	it('clears only the selected step conversation and makes it current', () => {
 		const state: WorkflowWorkspaceState = {
+			selectedEffort: 'high',
 			currentStep: 'plan',
 			timeline: [
 				{ id: 'spec-user', kind: 'user', text: 'Specify', createdAt: 1, step: 'specify' },
@@ -74,6 +75,7 @@ describe('clearWorkflowConversation', () => {
 		const state: WorkflowWorkspaceState = {
 			workItem: { id: 170251, title: 'Feature', state: 'New', url: 'https://example.test/170251' },
 			selectedModelId: 'copilot/auto',
+			selectedEffort: 'medium',
 			currentStep: 'clarify',
 			timeline: [{ id: 'chat', kind: 'assistant', text: 'Old feature', createdAt: 1, step: 'clarify' }],
 			clarification: { question: 'Choose?', options: ['A', 'B'] },
@@ -88,6 +90,7 @@ describe('clearWorkflowConversation', () => {
 		expect(cleared.error).toBeUndefined();
 		expect(cleared.workItem).toBe(state.workItem);
 		expect(cleared.selectedModelId).toBe('copilot/auto');
+		expect(cleared.selectedEffort).toBe('medium');
 	});
 });
 

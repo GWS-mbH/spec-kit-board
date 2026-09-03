@@ -4,8 +4,11 @@ All notable changes to the "spec-kit-dashboard" extension will be documented in 
 
 Check [Keep a Changelog](https://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [Unreleased]
+## [1.0.0] - 2026-09-03
 
+- Added a persisted reasoning-effort selector for guided workflow runs and kept the core workflow tab names in English for German UI.
+- Migrated guided workflow execution from named Spec Kit custom agents to workspace `SKILL.md` files, including registered project hooks.
+- Updated the guided workflow integration to use Spec Kit 1.0.3 as its basis.
 - Renamed the extension and all visible branding to Spec Kit Dashboard.
 - Added a machine-wide default Spec folder with one-time dashboard setup and a command for changing it later.
 - Added guided Azure DevOps setup when organization, project, or team settings are missing in the Workitem view.

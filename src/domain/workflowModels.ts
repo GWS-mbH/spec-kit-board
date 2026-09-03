@@ -2,6 +2,14 @@ export const workflowSteps = ['specify', 'clarify', 'plan', 'tasks', 'implement'
 
 export type WorkflowStep = typeof workflowSteps[number];
 
+export const workflowEfforts = ['default', 'low', 'medium', 'high'] as const;
+
+export type WorkflowEffort = typeof workflowEfforts[number];
+
+export function isWorkflowEffort(value: string): value is WorkflowEffort {
+	return workflowEfforts.some(effort => effort === value);
+}
+
 const requiredWorkflowPredecessors: Readonly<Record<WorkflowStep, readonly WorkflowStep[]>> = {
 	specify: [],
 	clarify: ['specify'],
@@ -87,6 +95,7 @@ export interface WorkflowWorkspaceState {
 	readonly currentBranch?: string;
 	readonly hasPushableChanges?: boolean;
 	readonly selectedModelId?: string;
+	readonly selectedEffort: WorkflowEffort;
 	readonly currentStep: WorkflowStep;
 	readonly timeline: readonly WorkflowTimelineEntry[];
 	readonly clarification?: WorkflowClarification;
@@ -99,6 +108,7 @@ export interface WorkflowWorkspaceState {
 }
 
 export const initialWorkflowWorkspaceState: WorkflowWorkspaceState = {
+	selectedEffort: 'default',
 	currentStep: 'specify',
 	timeline: [],
 	running: false,
